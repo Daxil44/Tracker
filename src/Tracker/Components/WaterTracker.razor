@@ -28,6 +28,13 @@
                 <span class="quick-amount">+@Fmt(GlassMl)</span>
             </span>
         </button>
+        <button type="button" class="quick" @onclick="() => AddAsync(HalfGlassMl, EntryLabels.HalfGlass)">
+            <span class="quick-icon"><Icon Name="half-glass" Size="22" /></span>
+            <span class="quick-text">
+                <span class="quick-title">½ glass</span>
+                <span class="quick-amount">+@Fmt(HalfGlassMl)</span>
+            </span>
+        </button>
     </div>
 
     <form class="custom" @onsubmit="AddCustomAsync" novalidate>
@@ -67,6 +74,7 @@
 
 @code {
     private const int GlassMl = 250;
+    private const int HalfGlassMl = GlassMl / 2;
 
     private string? _custom;
     private string? _toast;

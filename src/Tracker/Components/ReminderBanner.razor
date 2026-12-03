@@ -5,7 +5,8 @@
 @if (Reminders.IsReminderActive(Clock.GetLocalNow()))
 {
     var capacity = Preferences.Current.BottleCapacityMl;
-    <div class="reminder-banner" role="status" aria-live="polite">
+    @* Keyed by the reminder's time: each new reminder re-creates the banner so its bell rings again. *@
+    <div class="reminder-banner" role="status" aria-live="polite" @key="Reminders.ActiveSince">
         <span class="rb-icon"><Icon Name="bell" Size="22" /></span>
         <div class="rb-text">
             <strong>Time for some water</strong>

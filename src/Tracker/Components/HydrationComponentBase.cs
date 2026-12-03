@@ -40,6 +40,7 @@ public static class EntryLabels
     public const string FullBottle = "Full bottle";
     public const string HalfBottle = "Half bottle";
     public const string Glass = "Glass";
+    public const string HalfGlass = "Half glass";
     public const string Custom = "Custom";
 
     public static string IconFor(string? label) => label switch
@@ -47,6 +48,7 @@ public static class EntryLabels
         FullBottle => "bottle",
         HalfBottle => "half",
         Glass => "glass",
+        HalfGlass => "half-glass",
         _ => "droplet",
     };
 }

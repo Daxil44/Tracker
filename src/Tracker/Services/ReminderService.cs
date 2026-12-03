@@ -167,7 +167,18 @@ public sealed class ReminderService(
 
     /// <returns><c>false</c> if the browser refused to show it (blocked, unsupported, or mobile Chrome).</returns>
     public async Task<bool> SendTestAsync() =>
-        await js.InvokeAsync<bool>("tracker.notify.show", "Water reminders are on", ProgressMessage());
+        await js.InvokeAsync<bool>("tracker.notify.show", "Water reminders are on", ProgressMessage(),
+            $"tracker-test-{clock.GetUtcNow().ToUnixTimeMilliseconds()}");
+
+    /// <summary>
+    /// A unique notification tag per reminder, so each one pops up instead of silently replacing the last.
+    /// Built from the due time so multiple open tabs firing the same reminder share one notification.
+    /// </summary>
+    public static string ReminderTag(DateTimeOffset due) =>
+        $"tracker-water-{due.ToUniversalTime():yyyyMMddHHmm}";
+
+    /// <summary>When the reminder now showing in the app fired (null if none).</summary>
+    public DateTimeOffset? ActiveSince => _state.ActiveSince;
 
     public string ProgressMessage()
     {
@@ -187,7 +198,8 @@ public sealed class ReminderService(
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TickInterval);
+        // Uses the injected clock so tests can fast-forward time; in the app it's the system clock.
+        using var timer = new PeriodicTimer(TickInterval, clock);
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken))
@@ -212,7 +224,7 @@ public sealed class ReminderService(
             var now = clock.GetLocalNow();
             if (GetStatus(now) is { Kind: ReminderStatusKind.Scheduled, At: { } due } && due <= now)
             {
-                await FireAsync(now);
+                await FireAsync(now, due);
             }
 
             RaiseChangedIfDifferent(now);
@@ -223,7 +235,7 @@ public sealed class ReminderService(
         }
     }
 
-    private async Task FireAsync(DateTimeOffset now)
+    private async Task FireAsync(DateTimeOffset now, DateTimeOffset due)
     {
         _state.LastRemindedAt = now;
         _state.SnoozedAt = _state.SnoozedUntil = null;
@@ -232,7 +244,7 @@ public sealed class ReminderService(
 
         if (NotificationsAllowed)
         {
-            await js.InvokeAsync<bool>("tracker.notify.show", "Time for some water", ProgressMessage());
+            await js.InvokeAsync<bool>("tracker.notify.show", "Time for some water", ProgressMessage(), ReminderTag(due));
         }
 
         RaiseChanged();

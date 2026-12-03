@@ -50,12 +50,18 @@
             try { return await Notification.requestPermission(); }
             catch { return Notification.permission; }
         },
-        show(title, body) {
+        // Each reminder gets its own tag. Reusing one tag made Windows/Chrome silently replace the
+        // previous (still unclicked) notification, so the 2nd, 3rd... reminders never popped up.
+        // The tag is built from the reminder's due time, so several open tabs firing the same
+        // reminder still collapse into one notification.
+        last: null,
+        show(title, body, tag) {
             if (!("Notification" in window) || Notification.permission !== "granted") return false;
             try {
-                // Same tag: a new reminder replaces an old one instead of stacking (also dedupes multiple tabs).
-                const n = new Notification(title, { body, tag: "tracker-water-reminder", renotify: true });
+                if (notify.last) { notify.last.close(); }   // don't pile up old reminders
+                const n = new Notification(title, { body, tag: tag || ("tracker-" + Date.now()) });
                 n.onclick = () => { window.focus(); n.close(); };
+                notify.last = n;
                 return true;
             } catch (e) {
                 // e.g. Chrome on Android only allows notifications from a service worker.

@@ -2,9 +2,10 @@
 
 .tracker .card-head { margin-bottom: 0; }
 
+/* 2×2: bottles on the top row, glasses on the bottom. */
 .quick-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -104,8 +105,7 @@
 
 /* Respond to the card's own width (it changes with the dashboard grid), not the viewport. */
 @container tracker (max-width: 520px) {
-    .quick-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .quick-primary { grid-column: 1 / -1; }
+    .quick-grid { gap: 10px; }
     .quick { min-height: 64px; gap: 10px; padding: 12px 10px; }
     .quick-icon { width: 34px; height: 34px; border-radius: 12px; }
     .quick-title { white-space: nowrap; }
