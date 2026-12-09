@@ -3,6 +3,7 @@
 @inject WaterTrackingService Tracking
 @inject ThemeService Theme
 @inject ReminderService Reminders
+@inject UpdateService Updates
 
 @if (!_ready)
 {
@@ -19,6 +20,7 @@ else
             @Body
         </main>
     </div>
+    <UpdateBanner />
 }
 
 @code {
@@ -30,6 +32,7 @@ else
         await Tracking.InitializeAsync();
         await Theme.ApplyAsync(Preferences.Current.Theme);
         await Reminders.InitializeAsync();
+        Updates.Start();
         _ready = true;
     }
 }

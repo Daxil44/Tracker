@@ -22,7 +22,14 @@ rm -f dotnet-install.sh
 export PATH="$DOTNET_DIR:$PATH"
 
 dotnet --version
+
+# Version stamp for the in-app "New version available" banner: the same commit ID goes into
+# the app (its informational version) and into version.json, which open tabs poll.
+COMMIT="${WORKERS_CI_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+echo "Building commit $COMMIT"
+
 rm -rf output
-dotnet publish src/Tracker/Tracker.csproj -c Release -o output
+dotnet publish src/Tracker/Tracker.csproj -c Release -o output -p:SourceRevisionId="$COMMIT"
+printf '{ "commit": "%s" }\n' "$COMMIT" > output/wwwroot/version.json
 
 echo "Published to output/wwwroot"

@@ -36,6 +36,12 @@ Cloudflare Workers project settings (Workers & Pages → Create → Import a rep
 as static assets, with single-page-app fallback so routes like `/settings` load `index.html`.
 No secrets are needed.
 
+Each build stamps the Git commit into the app and into `version.json`. Open tabs check that file
+(1 minute after opening, then every 30 minutes) and show a "New version available — Refresh" banner
+after a new deploy. Locally there's no `version.json`, so the banner never shows.
+
+Run the tests with `dotnet test tests/Tracker.Tests`.
+
 To check a production build locally:
 
 ```powershell

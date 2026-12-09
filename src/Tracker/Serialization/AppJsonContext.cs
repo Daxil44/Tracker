@@ -12,4 +12,5 @@ namespace Tracker.Serialization;
 [JsonSerializable(typeof(ReminderState))]
 [JsonSerializable(typeof(TrackerBackup))]
 [JsonSerializable(typeof(EmailJsRequest))]
+[JsonSerializable(typeof(Tracker.Services.VersionInfo))]
 internal partial class AppJsonContext : JsonSerializerContext;

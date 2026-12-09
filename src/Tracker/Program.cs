@@ -24,5 +24,6 @@ builder.Services.AddSingleton(new EmailJsOptions(
     builder.Configuration["Feedback:EmailJs:PublicKey"]));
 builder.Services.AddScoped(_ => new HttpClient());
 builder.Services.AddScoped<FeedbackService>();
+builder.Services.AddScoped<UpdateService>();
 
 await builder.Build().RunAsync();

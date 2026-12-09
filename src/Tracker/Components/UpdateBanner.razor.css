@@ -1,0 +1,54 @@
+/* Floating pill at the bottom of the screen, above everything else. */
+.update-banner {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 10px 10px 10px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-strong);
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+    transform: translateX(-50%);
+    animation: rise-in 0.45s var(--ease-spring);
+}
+
+@keyframes rise-in {
+    from { transform: translate(-50%, 20px); opacity: 0; }
+    to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+.ub-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: #fff;
+    background: linear-gradient(135deg, var(--cyan), var(--accent));
+}
+
+.ub-text { font-size: 0.875rem; color: var(--text-muted); }
+.ub-text strong { color: var(--text); }
+
+.update-banner .btn { flex: none; border-radius: 999px; }
+
+@media (max-width: 600px) {
+    .update-banner {
+        flex-wrap: wrap;
+        justify-content: center;
+        bottom: 12px;
+        border-radius: var(--radius-lg);
+        padding: 12px 14px;
+        text-align: center;
+    }
+
+    .ub-icon { display: none; }
+    .ub-text { flex-basis: 100%; }
+}
