@@ -18,6 +18,9 @@ public abstract class HydrationComponentBase : ComponentBase, IDisposable
 
     protected string Fmt(int ml) => VolumeFormat.Format(ml, Unit);
 
+    /// <summary>A single drink amount; small amounts show in ml even in liters mode.</summary>
+    protected string Portion(int ml) => VolumeFormat.Portion(ml, Unit);
+
     protected override void OnInitialized() => Tracking.Changed += HandleChanged;
 
     private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
@@ -41,6 +44,7 @@ public static class EntryLabels
     public const string HalfBottle = "Half bottle";
     public const string Glass = "Glass";
     public const string HalfGlass = "Half glass";
+    public const string Sip = "Sip";
     public const string Custom = "Custom";
 
     public static string IconFor(string? label) => label switch
@@ -49,6 +53,7 @@ public static class EntryLabels
         HalfBottle => "half",
         Glass => "glass",
         HalfGlass => "half-glass",
+        Sip => "sip",
         _ => "droplet",
     };
 }

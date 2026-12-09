@@ -25,11 +25,11 @@ else
             <li class="log-item" @key="entry.Id">
                 <span class="log-icon"><Icon Name="@EntryLabels.IconFor(entry.Label)" Size="18" /></span>
                 <span class="log-main">
-                    <span class="log-amount">+@Fmt(entry.AmountMl)</span>
+                    <span class="log-amount">+@Portion(entry.AmountMl)</span>
                     <span class="log-meta">@(entry.Label ?? EntryLabels.Custom) · @entry.LoggedAt.ToLocalTime().ToString("t")</span>
                 </span>
                 <button type="button" class="icon-btn" title="Remove entry"
-                        aria-label="@($"Remove {Fmt(entry.AmountMl)} logged at {entry.LoggedAt.ToLocalTime():t}")"
+                        aria-label="@($"Remove {Portion(entry.AmountMl)} logged at {entry.LoggedAt.ToLocalTime():t}")"
                         @onclick="() => Tracking.RemoveAsync(Tracking.Today, entry.Id)">
                     <Icon Name="trash" Size="18" />
                 </button>

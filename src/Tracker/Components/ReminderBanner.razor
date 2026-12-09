@@ -14,7 +14,7 @@
         </div>
         <div class="rb-actions">
             <button type="button" class="btn btn-primary btn-sm" @onclick="() => Tracking.AddAsync(capacity, EntryLabels.FullBottle)">
-                <Icon Name="plus" Size="16" /> @Fmt(capacity)
+                <Icon Name="plus" Size="16" /> @Portion(capacity)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Reminders.SnoozeAsync">
                 Snooze @ReminderService.SnoozeMinutes min

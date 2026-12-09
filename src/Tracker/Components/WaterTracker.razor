@@ -6,35 +6,24 @@
         <span class="muted small">Bottle size @Fmt(Capacity)</span>
     </div>
 
+    @* Main action across the top, then four equal smaller portions. *@
     <div class="quick-grid">
         <button type="button" class="quick quick-primary" @onclick="() => AddAsync(Capacity, EntryLabels.FullBottle)">
-            <span class="quick-icon"><Icon Name="bottle" Size="22" /></span>
+            <span class="quick-icon"><Icon Name="bottle" Size="24" /></span>
             <span class="quick-text">
                 <span class="quick-title">Full bottle</span>
-                <span class="quick-amount">+@Fmt(Capacity)</span>
+                <span class="quick-amount">+@Portion(Capacity)</span>
             </span>
+            <span class="quick-go" aria-hidden="true"><Icon Name="plus" Size="20" /></span>
         </button>
-        <button type="button" class="quick" @onclick="() => AddAsync(HalfCapacity, EntryLabels.HalfBottle)">
-            <span class="quick-icon"><Icon Name="half" Size="22" /></span>
-            <span class="quick-text">
-                <span class="quick-title">Half bottle</span>
-                <span class="quick-amount">+@Fmt(HalfCapacity)</span>
-            </span>
-        </button>
-        <button type="button" class="quick" @onclick="() => AddAsync(GlassMl, EntryLabels.Glass)">
-            <span class="quick-icon"><Icon Name="glass" Size="22" /></span>
-            <span class="quick-text">
-                <span class="quick-title">Glass</span>
-                <span class="quick-amount">+@Fmt(GlassMl)</span>
-            </span>
-        </button>
-        <button type="button" class="quick" @onclick="() => AddAsync(HalfGlassMl, EntryLabels.HalfGlass)">
-            <span class="quick-icon"><Icon Name="half-glass" Size="22" /></span>
-            <span class="quick-text">
-                <span class="quick-title">½ glass</span>
-                <span class="quick-amount">+@Fmt(HalfGlassMl)</span>
-            </span>
-        </button>
+        @foreach (var (ml, label, title, icon) in SmallPortions)
+        {
+            <button type="button" class="quick quick-small" @onclick="() => AddAsync(ml, label)">
+                <span class="quick-icon"><Icon Name="@icon" Size="20" /></span>
+                <span class="quick-title">@title</span>
+                <span class="quick-amount">+@Portion(ml)</span>
+            </button>
+        }
     </div>
 
     <form class="custom" @onsubmit="AddCustomAsync" novalidate>
@@ -61,7 +50,7 @@
     <div class="tracker-foot">
         <button type="button" class="btn btn-ghost" disabled="@(LastEntry is null)" @onclick="UndoAsync">
             <Icon Name="undo" Size="18" />
-            @(LastEntry is null ? "Undo last entry" : $"Undo +{Fmt(LastEntry.AmountMl)}")
+            @(LastEntry is null ? "Undo last entry" : $"Undo +{Portion(LastEntry.AmountMl)}")
         </button>
         <div class="toast-slot" role="status" aria-live="polite">
             @if (_toast is not null)
@@ -75,6 +64,7 @@
 @code {
     private const int GlassMl = 250;
     private const int HalfGlassMl = GlassMl / 2;
+    private const int SipMl = 30; // a typical sip is about 25–30 ml
 
     private string? _custom;
     private string? _toast;
@@ -83,6 +73,14 @@
 
     private int Capacity => Preferences.Current.BottleCapacityMl;
     private int HalfCapacity => (int)Math.Round(Capacity / 2.0, MidpointRounding.AwayFromZero);
+
+    private (int Ml, string Label, string Title, string Icon)[] SmallPortions =>
+    [
+        (HalfCapacity, EntryLabels.HalfBottle, "½ bottle", "half"),
+        (GlassMl, EntryLabels.Glass, "Glass", "glass"),
+        (HalfGlassMl, EntryLabels.HalfGlass, "½ glass", "half-glass"),
+        (SipMl, EntryLabels.Sip, "Sip", "sip"),
+    ];
 
     private WaterEntry? LastEntry => Tracking.TodayEntries.MaxBy(e => e.LoggedAt);
 
@@ -96,7 +94,7 @@
     {
         var saved = await Tracking.AddAsync(ml, label);
         ShowToast(saved
-            ? ($"+{Fmt(ml)} logged", "ok")
+            ? ($"+{Portion(ml)} logged", "ok")
             : ("Logged, but this browser blocked saving. It may be lost on refresh.", "warn"));
     }
 
@@ -116,7 +114,7 @@
         var removed = await Tracking.UndoLastAsync();
         if (removed is not null)
         {
-            ShowToast(($"Removed +{Fmt(removed.AmountMl)}", "info"));
+            ShowToast(($"Removed +{Portion(removed.AmountMl)}", "info"));
         }
     }
 
