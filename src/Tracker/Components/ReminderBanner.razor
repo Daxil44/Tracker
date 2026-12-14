@@ -4,7 +4,6 @@
 
 @if (Reminders.IsReminderActive(Clock.GetLocalNow()))
 {
-    var capacity = Preferences.Current.BottleCapacityMl;
     @* Keyed by the reminder's time: each new reminder re-creates the banner so its bell rings again. *@
     <div class="reminder-banner" role="status" aria-live="polite" @key="Reminders.ActiveSince">
         <span class="rb-icon"><Icon Name="bell" Size="22" /></span>
@@ -13,8 +12,9 @@
             <span>@Reminders.ProgressMessage()</span>
         </div>
         <div class="rb-actions">
-            <button type="button" class="btn btn-primary btn-sm" @onclick="() => Tracking.AddAsync(capacity, EntryLabels.FullBottle)">
-                <Icon Name="plus" Size="16" /> @Portion(capacity)
+            <button type="button" class="btn btn-primary btn-sm" title="Log a glass of water"
+                    @onclick="() => Tracking.AddAsync(EntryLabels.GlassMl, EntryLabels.Glass)">
+                <Icon Name="glass" Size="16" /> Glass +@Portion(EntryLabels.GlassMl)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Reminders.SnoozeAsync">
                 Snooze @ReminderService.SnoozeMinutes min

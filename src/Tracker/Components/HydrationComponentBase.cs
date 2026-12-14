@@ -43,6 +43,9 @@ public static class EntryLabels
     public const string FullBottle = "Full bottle";
     public const string HalfBottle = "Half bottle";
     public const string Glass = "Glass";
+
+    /// <summary>Size of one glass, shared by the quick-add tile and the reminder banner.</summary>
+    public const int GlassMl = 250;
     public const string HalfGlass = "Half glass";
     public const string Sip = "Sip";
     public const string Custom = "Custom";
