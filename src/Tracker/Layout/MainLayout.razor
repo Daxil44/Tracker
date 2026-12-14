@@ -32,7 +32,7 @@ else
         await Tracking.InitializeAsync();
         await Theme.ApplyAsync(Preferences.Current.Theme);
         await Reminders.InitializeAsync();
-        Updates.Start();
+        await Updates.StartAsync();
         _ready = true;
     }
 }

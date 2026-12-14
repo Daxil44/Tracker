@@ -155,6 +155,56 @@
                 document.addEventListener("visibilitychange", updates.tryReload);
             }
             return updates.tryReload();
+        },
+
+        // Version checking. Runs here (not in .NET) on a Web Worker timer, because Chrome pauses page
+        // timers in background tabs, and background tabs are exactly the ones that should auto-update.
+        running: null,
+        dotnet: null,
+        worker: null,
+        checking: false,
+        notified: false,
+        watch(dotnetRef, runningCommit, seconds) {
+            if (updates.worker || !runningCommit) return false;
+            updates.dotnet = dotnetRef;
+            updates.running = String(runningCommit).toLowerCase();
+            try {
+                const source = "setTimeout(function () { postMessage(0); }, 30000);" +
+                    "setInterval(function () { postMessage(0); }, " + (seconds * 1000) + ");";
+                const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+                updates.worker = new Worker(url);
+                URL.revokeObjectURL(url);
+                updates.worker.onmessage = () => updates.check();
+            } catch (e) {
+                console.warn("Tracker: update worker unavailable, using a page timer", e);
+                setTimeout(updates.check, 30000);
+                setInterval(updates.check, seconds * 1000);
+            }
+            // Also check the moment the user switches tabs (away: reload quietly; back: show the banner).
+            document.addEventListener("visibilitychange", () => { updates.check(); });
+            return true;
+        },
+        async check() {
+            if (updates.checking || !updates.running) return;
+            updates.checking = true;
+            try {
+                const url = new URL("version.json?t=" + Date.now(), document.baseURI);
+                const response = await fetch(url, { cache: "no-store" });
+                if (!response.ok) return;
+                const info = await response.json();
+                const commit = info && typeof info.commit === "string" ? info.commit.trim().toLowerCase() : "";
+                if (!commit || commit === "unknown" || commit === updates.running) return;
+
+                if (!updates.notified) {
+                    updates.notified = true;
+                    updates.dotnet?.invokeMethodAsync("OnNewVersion", commit).catch(() => { });
+                }
+                updates.autoReload(commit);
+            } catch {
+                // offline, or not deployed with a version file (local dev): try again next time
+            } finally {
+                updates.checking = false;
+            }
         }
     };
 

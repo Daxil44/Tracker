@@ -1,9 +1,6 @@
 using System.Reflection;
-using System.Text.Json;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using Microsoft.JSInterop;
-using Tracker.Serialization;
 
 namespace Tracker.Services;
 
@@ -12,16 +9,17 @@ public sealed record VersionInfo(string? Commit);
 
 /// <summary>
 /// Notices when a newer version has been deployed while this tab stays open (people keep it open
-/// for reminders), so the app can offer a refresh. Compares the commit this app was built from
-/// with the commit in version.json. Does nothing in local development, where there's no version.json.
+/// for reminders). The checking itself runs in tracker.js on a Web Worker timer (every 2 minutes and
+/// whenever the user switches tabs), because Chrome pauses .NET/page timers in background tabs.
+/// tracker.js reloads a hidden tab by itself and calls <see cref="OnNewVersion"/> to show the banner.
+/// Does nothing in local development, where there's no version.json.
 /// </summary>
-public sealed class UpdateService(HttpClient http, NavigationManager navigation, IJSRuntime js, TimeProvider clock, ILogger<UpdateService> logger)
+public sealed class UpdateService(NavigationManager navigation, IJSRuntime js, ILogger<UpdateService> logger)
     : IDisposable
 {
-    private static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(2);
 
-    private CancellationTokenSource? _loop;
+    private DotNetObjectReference<UpdateService>? _self;
 
     public event Action? Changed;
 
@@ -33,52 +31,36 @@ public sealed class UpdateService(HttpClient http, NavigationManager navigation,
     /// <summary>True when the user pressed "Later" for the update currently on offer.</summary>
     public bool Dismissed { get; private set; }
 
-    public void Start()
+    public async Task StartAsync()
     {
-        if (RunningCommit is null || _loop is not null)
+        if (RunningCommit is null || _self is not null)
         {
             return;
         }
 
-        _loop = new CancellationTokenSource();
-        _ = RunAsync(_loop.Token);
-    }
-
-    public async Task CheckAsync()
-    {
         try
         {
-            var url = new Uri(new Uri(navigation.BaseUri), $"version.json?t={clock.GetUtcNow().ToUnixTimeMilliseconds()}");
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
-            using var response = await http.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-            {
-                return;
-            }
-
-            var info = JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(), AppJsonContext.Default.VersionInfo);
-            if (!UpdateAvailable && IsNewDeployment(RunningCommit, info?.Commit))
-            {
-                UpdateAvailable = true;
-                Changed?.Invoke();
-
-                // Reload by itself when that can't interrupt anyone (tab in the background, nothing being
-                // typed). If the tab is in front, the banner shows and tracker.js reloads once it's hidden.
-                await js.InvokeAsync<bool>("tracker.updates.autoReload", info!.Commit);
-            }
-            else if (UpdateAvailable && Dismissed)
-            {
-                // "Later" hides the banner until the next check, then it comes back.
-                Dismissed = false;
-                Changed?.Invoke();
-            }
+            _self = DotNetObjectReference.Create(this);
+            await js.InvokeAsync<bool>("tracker.updates.watch", _self, RunningCommit, (int)CheckInterval.TotalSeconds);
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or JSException)
+        catch (JSException ex)
         {
-            // Offline, or not deployed with a version file (e.g. local dev): just try again later.
-            logger.LogDebug(ex, "Update check skipped.");
+            logger.LogWarning(ex, "Update checks could not start.");
         }
+    }
+
+    /// <summary>Called from tracker.js when version.json names a different commit.</summary>
+    [JSInvokable]
+    public void OnNewVersion(string deployedCommit)
+    {
+        if (UpdateAvailable || !IsNewDeployment(RunningCommit, deployedCommit))
+        {
+            return;
+        }
+
+        UpdateAvailable = true;
+        Dismissed = false;
+        Changed?.Invoke();
     }
 
     public void Dismiss()
@@ -114,27 +96,5 @@ public sealed class UpdateService(HttpClient http, NavigationManager navigation,
         CommitFromInformationalVersion(typeof(UpdateService).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
-    private async Task RunAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(FirstCheck, clock, cancellationToken);
-            await CheckAsync();
-
-            using var timer = new PeriodicTimer(CheckInterval, clock);
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-            {
-                await CheckAsync();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    public void Dispose()
-    {
-        _loop?.Cancel();
-        _loop?.Dispose();
-    }
+    public void Dispose() => _self?.Dispose();
 }
