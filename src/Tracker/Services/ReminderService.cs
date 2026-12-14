@@ -26,6 +26,8 @@ public sealed class ReminderService(
     private ReminderState _state = new();
     private DateTimeOffset _sessionStart;
     private CancellationTokenSource? _loop;
+    private DotNetObjectReference<ReminderService>? _self;
+    private bool _ticking;
     private string _signature = "";
 
     public event Action? Changed;
@@ -46,7 +48,23 @@ public sealed class ReminderService(
 
         _loop = new CancellationTokenSource();
         _ = RunAsync(_loop.Token);
+
+        // Main heartbeat: a Web Worker in tracker.js calls OnTick. Page timers (the loop above) are
+        // throttled or paused by Chrome when the tab isn't selected, so they are only the backup.
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            await js.InvokeAsync<bool>("tracker.ticker.start", _self, (int)TickInterval.TotalSeconds);
+        }
+        catch (JSException ex)
+        {
+            logger.LogWarning(ex, "Background reminder heartbeat could not start; using the page timer only.");
+        }
     }
+
+    /// <summary>Called from tracker.js: by the worker heartbeat and when the tab becomes visible again.</summary>
+    [JSInvokable]
+    public Task OnTick() => TickAsync();
 
     public ReminderStatus GetStatus(DateTimeOffset now)
     {
@@ -214,6 +232,13 @@ public sealed class ReminderService(
 
     private async Task TickAsync()
     {
+        // Two heartbeats (worker + page timer) can overlap; never run two checks at once.
+        if (_ticking)
+        {
+            return;
+        }
+
+        _ticking = true;
         try
         {
             // Pick up changes another open tab may have made (e.g. it already fired this reminder).
@@ -232,6 +257,10 @@ public sealed class ReminderService(
         catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
             logger.LogWarning(ex, "Reminder check failed.");
+        }
+        finally
+        {
+            _ticking = false;
         }
     }
 
@@ -353,5 +382,10 @@ public sealed class ReminderService(
         tracking.Changed -= OnTrackingChanged;
         _loop?.Cancel();
         _loop?.Dispose();
+        if (_self is not null)
+        {
+            _ = js.InvokeVoidAsync("tracker.ticker.stop");
+            _self.Dispose();
+        }
     }
 }

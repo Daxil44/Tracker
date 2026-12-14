@@ -86,5 +86,46 @@
         }
     };
 
-    window.tracker = { storage, theme, notify, files };
+    // Reminder heartbeat. Chrome throttles (and can pause) setTimeout/setInterval in tabs that aren't
+    // selected, which made reminders arrive only when the tab was clicked. Timers inside a Web Worker
+    // are not throttled that way, so a tiny worker sends a "tick" and the page runs the reminder check.
+    const ticker = {
+        worker: null,
+        fallback: null,
+        onVisible: null,
+        lockHeld: false,
+        start(dotnetRef, seconds) {
+            ticker.stop();
+            const fire = () => { dotnetRef.invokeMethodAsync("OnTick").catch(() => { /* app shutting down */ }); };
+            try {
+                const source = "setInterval(function () { postMessage(0); }, " + (seconds * 1000) + ");";
+                const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+                ticker.worker = new Worker(url);
+                URL.revokeObjectURL(url);
+                ticker.worker.onmessage = fire;
+            } catch (e) {
+                console.warn("Tracker: background worker unavailable, using a page timer", e);
+                ticker.fallback = setInterval(fire, seconds * 1000);
+            }
+
+            // Catch up immediately when the tab is shown again or the computer wakes up.
+            ticker.onVisible = () => { if (!document.hidden) fire(); };
+            document.addEventListener("visibilitychange", ticker.onVisible);
+
+            // Holding a Web Lock marks the tab as busy, so Chrome doesn't freeze it in the background.
+            if (navigator.locks && !ticker.lockHeld) {
+                ticker.lockHeld = true;
+                navigator.locks.request("tracker-reminders", { mode: "shared" }, () => new Promise(() => { }))
+                    .catch(() => { ticker.lockHeld = false; });
+            }
+            return true;
+        },
+        stop() {
+            if (ticker.worker) { ticker.worker.terminate(); ticker.worker = null; }
+            if (ticker.fallback) { clearInterval(ticker.fallback); ticker.fallback = null; }
+            if (ticker.onVisible) { document.removeEventListener("visibilitychange", ticker.onVisible); ticker.onVisible = null; }
+        }
+    };
+
+    window.tracker = { storage, theme, notify, files, ticker };
 })();

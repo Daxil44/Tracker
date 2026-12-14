@@ -27,10 +27,21 @@ public sealed class FakeJsRuntime : IJSRuntime
             "tracker.notify.permission" => Permission,
             "tracker.notify.show" => Show((string)args![0]!, (string)args[1]!, args.Length > 2 ? (string?)args[2] : null),
             "tracker.theme.apply" => null,
+            "tracker.ticker.start" => StartTicker(),
+            "tracker.ticker.stop" => null,
             _ => throw new InvalidOperationException($"Unexpected JS call {identifier}"),
         };
 
         return ValueTask.FromResult(result is null ? default! : (TValue)result);
+    }
+
+    /// <summary>True once the app asked for the background (worker) heartbeat.</summary>
+    public bool TickerStarted { get; private set; }
+
+    private bool StartTicker()
+    {
+        TickerStarted = true;
+        return true;
     }
 
     private bool Set(string key, string value)

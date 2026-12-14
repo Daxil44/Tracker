@@ -50,6 +50,22 @@ public sealed class ReminderTests
     }
 
     [Fact]
+    public async Task Background_heartbeat_is_started_and_never_double_fires()
+    {
+        // Regression: page timers are paused by Chrome in unselected tabs, so reminders only arrived
+        // when the tab was clicked. The worker heartbeat calls OnTick instead.
+        using var app = await TestApp.StartAsync(At(7, 59), OfficeHours(30));
+        Assert.True(app.Js.TickerStarted);
+
+        await app.AdvanceToAsync(At(8, 31));
+        Assert.Single(app.Js.Notifications);
+
+        // Extra heartbeats (worker + page timer + tab shown again) must not repeat the same reminder.
+        await Task.WhenAll(app.Reminders.OnTick(), app.Reminders.OnTick(), app.Reminders.OnTick());
+        Assert.Single(app.Js.Notifications);
+    }
+
+    [Fact]
     public async Task Logging_water_restarts_the_countdown()
     {
         using var app = await TestApp.StartAsync(At(7, 59), OfficeHours(30));
