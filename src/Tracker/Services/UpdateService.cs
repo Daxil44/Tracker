@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
+using Microsoft.JSInterop;
 using Tracker.Serialization;
 
 namespace Tracker.Services;
@@ -14,7 +15,7 @@ public sealed record VersionInfo(string? Commit);
 /// for reminders), so the app can offer a refresh. Compares the commit this app was built from
 /// with the commit in version.json. Does nothing in local development, where there's no version.json.
 /// </summary>
-public sealed class UpdateService(HttpClient http, NavigationManager navigation, TimeProvider clock, ILogger<UpdateService> logger)
+public sealed class UpdateService(HttpClient http, NavigationManager navigation, IJSRuntime js, TimeProvider clock, ILogger<UpdateService> logger)
     : IDisposable
 {
     private static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1);
@@ -61,6 +62,10 @@ public sealed class UpdateService(HttpClient http, NavigationManager navigation,
             {
                 UpdateAvailable = true;
                 Changed?.Invoke();
+
+                // Reload by itself when that can't interrupt anyone (tab in the background, nothing being
+                // typed). If the tab is in front, the banner shows and tracker.js reloads once it's hidden.
+                await js.InvokeAsync<bool>("tracker.updates.autoReload", info!.Commit);
             }
             else if (UpdateAvailable && Dismissed)
             {
@@ -69,7 +74,7 @@ public sealed class UpdateService(HttpClient http, NavigationManager navigation,
                 Changed?.Invoke();
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or JSException)
         {
             // Offline, or not deployed with a version file (e.g. local dev): just try again later.
             logger.LogDebug(ex, "Update check skipped.");

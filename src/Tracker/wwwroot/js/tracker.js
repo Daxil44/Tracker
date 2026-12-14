@@ -127,5 +127,36 @@
         }
     };
 
-    window.tracker = { storage, theme, notify, files, ticker };
+    // Automatic update: once a new version is known, reload when it can't interrupt anyone.
+    //  - only while the tab is hidden (a pinned/background tab, or right after the user switches away)
+    //  - never while a text box is focused (don't lose something being typed)
+    //  - at most once per version, so a stale cache can never cause a reload loop
+    const updates = {
+        pending: null,
+        listening: false,
+        reloadedKey: "tracker.autoReloadedFor",
+        tryReload() {
+            const commit = updates.pending;
+            if (!commit || !document.hidden) return false;
+            const active = document.activeElement;
+            if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return false;
+            try {
+                if (window.sessionStorage.getItem(updates.reloadedKey) === commit) return false;
+                window.sessionStorage.setItem(updates.reloadedKey, commit);
+            } catch { return false; }   // can't remember that we reloaded: leave it to the banner
+            updates.reload();
+            return true;
+        },
+        reload() { window.location.reload(); },
+        autoReload(commit) {
+            updates.pending = commit;
+            if (!updates.listening) {
+                updates.listening = true;
+                document.addEventListener("visibilitychange", updates.tryReload);
+            }
+            return updates.tryReload();
+        }
+    };
+
+    window.tracker = { storage, theme, notify, files, ticker, updates };
 })();
