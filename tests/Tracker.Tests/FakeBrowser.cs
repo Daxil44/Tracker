@@ -61,13 +61,14 @@ public sealed class FakeJsRuntime : IJSRuntime
 public sealed class TestApp : IDisposable
 {
     public FakeTimeProvider Clock { get; }
-    public FakeJsRuntime Js { get; } = new();
+    public FakeJsRuntime Js { get; }
     public PreferencesService Preferences { get; }
     public WaterTrackingService Water { get; }
     public ReminderService Reminders { get; }
 
-    private TestApp(DateTimeOffset start)
+    private TestApp(DateTimeOffset start, FakeJsRuntime? browser)
     {
+        Js = browser ?? new FakeJsRuntime();
         Clock = new FakeTimeProvider(start) { AutoAdvanceAmount = TimeSpan.Zero };
         Clock.SetLocalTimeZone(TimeZoneInfo.Utc);
         var storage = new LocalStorageService(Js, NullLogger<LocalStorageService>.Instance);
@@ -76,11 +77,14 @@ public sealed class TestApp : IDisposable
         Reminders = new ReminderService(Js, storage, Preferences, Water, Clock, NullLogger<ReminderService>.Instance);
     }
 
+    /// <param name="browser">Pass another app's <see cref="Js"/> to act as a second tab (or a page
+    /// refresh) sharing the same saved data.</param>
     public static async Task<TestApp> StartAsync(
         DateTimeOffset start,
-        UserPreferences? prefs = null)
+        UserPreferences? prefs = null,
+        FakeJsRuntime? browser = null)
     {
-        var app = new TestApp(start);
+        var app = new TestApp(start, browser);
         if (prefs is not null)
         {
             app.Js.Storage["tracker.preferences.v1"] =

@@ -23,8 +23,15 @@ public sealed class ReminderService(
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan ActiveReminderLifetime = TimeSpan.FromHours(2);
 
+    private static readonly TimeSpan OpenGrace = TimeSpan.FromMinutes(1);
+
     private ReminderState _state = new();
-    private DateTimeOffset _sessionStart;
+
+    /// <summary>When this tab loaded the app.</summary>
+    private DateTimeOffset _openedAt;
+
+    /// <summary>Set when reminders are switched on or resumed: the interval counts from then.</summary>
+    private DateTimeOffset? _countFrom;
     private CancellationTokenSource? _loop;
     private DotNetObjectReference<ReminderService>? _self;
     private bool _ticking;
@@ -42,8 +49,7 @@ public sealed class ReminderService(
         _state = await storage.GetAsync(StorageKeys.Reminders, AppJsonContext.Default.ReminderState) ?? new();
         Permission = await js.InvokeAsync<string>("tracker.notify.permission");
 
-        // Don't fire an "overdue" reminder the moment the app opens; start counting from now.
-        _sessionStart = clock.GetLocalNow();
+        _openedAt = clock.GetLocalNow();
         tracking.Changed += OnTrackingChanged;
 
         _loop = new CancellationTokenSource();
@@ -100,8 +106,17 @@ public sealed class ReminderService(
                 : new(ReminderStatusKind.Scheduled, until);
         }
 
-        var anchor = Latest(window.Start, _sessionStart, _state.LastRemindedAt, lastDrink);
+        var anchor = Latest(window.Start, _countFrom, _state.LastRemindedAt, lastDrink);
         var due = anchor.AddMinutes(prefs.ReminderIntervalMinutes);
+
+        // Opening or refreshing the page must not delay the schedule (a 9:00 reminder stays at 9:00).
+        // Only if a reminder is already overdue when the app opens, wait a moment instead of popping
+        // up instantly.
+        var graceEnd = _openedAt + OpenGrace;
+        if (due < graceEnd)
+        {
+            due = graceEnd;
+        }
         return due < window.End
             ? new(ReminderStatusKind.Scheduled, due)
             : new(ReminderStatusKind.OutsideHours, NextWindowStart(window.End, prefs));
@@ -119,7 +134,7 @@ public sealed class ReminderService(
     {
         if (enabled)
         {
-            _sessionStart = clock.GetLocalNow();
+            _countFrom = clock.GetLocalNow();
         }
         else
         {
@@ -162,7 +177,7 @@ public sealed class ReminderService(
     {
         _state.PausedOn = null;
         _state.SnoozedAt = _state.SnoozedUntil = null;
-        _sessionStart = clock.GetLocalNow();
+        _countFrom = clock.GetLocalNow();
         await SaveAsync();
         RaiseChanged();
     }
@@ -171,7 +186,7 @@ public sealed class ReminderService(
     public async Task ResetAsync()
     {
         _state = new ReminderState();
-        _sessionStart = clock.GetLocalNow();
+        _countFrom = clock.GetLocalNow();
         await storage.RemoveAsync(StorageKeys.Reminders);
         RaiseChanged();
     }
@@ -244,6 +259,10 @@ public sealed class ReminderService(
             // Pick up changes another open tab may have made (e.g. it already fired this reminder).
             _state = await storage.GetAsync(StorageKeys.Reminders, AppJsonContext.Default.ReminderState) ?? _state;
             Permission = await js.InvokeAsync<string>("tracker.notify.permission");
+
+            // Water logged or settings changed in another tab count too (and show up here within ~20 s).
+            await preferences.RefreshAsync();
+            await tracking.RefreshAsync();
             tracking.CheckForNewDay();
 
             var now = clock.GetLocalNow();

@@ -86,6 +86,7 @@ public sealed class WaterTrackingService(
         ArgumentOutOfRangeException.ThrowIfLessThan(amountMl, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(amountMl, MaxEntryMl);
 
+        await ReloadAsync();
         CheckForNewDay();
         var record = GetOrCreateToday();
         record.Entries.Add(new WaterEntry
@@ -101,6 +102,7 @@ public sealed class WaterTrackingService(
     /// <summary>Removes the most recent entry logged today.</summary>
     public async Task<WaterEntry?> UndoLastAsync()
     {
+        await ReloadAsync();
         CheckForNewDay();
         if (!_history.Days.TryGetValue(Key(Today), out var record) || record.Entries.Count == 0)
         {
@@ -115,6 +117,7 @@ public sealed class WaterTrackingService(
 
     public async Task<bool> RemoveAsync(DateOnly date, Guid entryId)
     {
+        await ReloadAsync();
         if (!_history.Days.TryGetValue(Key(date), out var record))
         {
             return false;
@@ -147,6 +150,7 @@ public sealed class WaterTrackingService(
     public async Task<(int Added, int Duplicates, int Invalid)> MergeAsync(HydrationHistory incoming)
     {
         int added = 0, duplicates = 0, invalid = 0;
+        await ReloadAsync();
 
         foreach (var (key, day) in incoming.Days)
         {
@@ -202,10 +206,45 @@ public sealed class WaterTrackingService(
     /// <summary>Deletes every water log from this browser.</summary>
     public async Task ResetAsync()
     {
+        _writes++;
         _history = new HydrationHistory();
         await storage.RemoveAsync(StorageKeys.History);
         Changed?.Invoke();
     }
+
+    // Counts this tab's own saves, so a slow read can't overwrite something newer in memory.
+    private int _writes;
+
+    /// <summary>
+    /// Before changing anything, start from what's saved. Another open tab (say a pinned one) may
+    /// have logged water since this tab last looked; saving our older copy would erase its entries.
+    /// </summary>
+    private async Task ReloadAsync()
+    {
+        var writesBefore = _writes;
+        var stored = await storage.GetAsync(StorageKeys.History, AppJsonContext.Default.HydrationHistory);
+        if (writesBefore == _writes)
+        {
+            _history = stored ?? new HydrationHistory();
+        }
+    }
+
+    /// <summary>Picks up water logged in another tab. Returns true if anything changed.</summary>
+    public async Task<bool> RefreshAsync()
+    {
+        var before = ToJson(_history);
+        await ReloadAsync();
+        if (ToJson(_history) == before)
+        {
+            return false;
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
+    private static string ToJson(HydrationHistory history) =>
+        System.Text.Json.JsonSerializer.Serialize(history, AppJsonContext.Default.HydrationHistory);
 
     private DailyRecord GetOrCreateToday()
     {
@@ -232,6 +271,7 @@ public sealed class WaterTrackingService(
             _history.Days.Remove(key);
         }
 
+        _writes++;
         var saved = await storage.SetAsync(StorageKeys.History, _history, AppJsonContext.Default.HydrationHistory);
         Changed?.Invoke();
         return saved;
@@ -240,6 +280,7 @@ public sealed class WaterTrackingService(
     private async void OnPreferencesChanged()
     {
         // Keep today's goal snapshot in sync; past days keep the goal they had.
+        await ReloadAsync();
         if (_history.Days.ContainsKey(Key(Today)))
         {
             await PersistAsync();
