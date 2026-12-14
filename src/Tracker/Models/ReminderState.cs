@@ -17,6 +17,12 @@ public sealed class ReminderState
 
     /// <summary>The reminder currently shown in the app (cleared by logging water, snoozing or dismissing).</summary>
     public DateTimeOffset? ActiveSince { get; set; }
+
+    /// <summary>The headline of the latest reminder (shown in the notification and the in-app banner).</summary>
+    public string? LastMessage { get; set; }
+
+    /// <summary>How many reminders in a row have gone unanswered; drives how dramatic the next one is.</summary>
+    public int IgnoredInARow { get; set; }
 }
 
 public enum ReminderStatusKind

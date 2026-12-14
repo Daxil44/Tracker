@@ -200,8 +200,13 @@ public sealed class ReminderService(
 
     /// <returns><c>false</c> if the browser refused to show it (blocked, unsupported, or mobile Chrome).</returns>
     public async Task<bool> SendTestAsync() =>
-        await js.InvokeAsync<bool>("tracker.notify.show", "Water reminders are on", ProgressMessage(),
+        await js.InvokeAsync<bool>("tracker.notify.show",
+            ReminderMessages.TestMessage(preferences.Current.DisplayName),
+            ProgressMessage(),
             $"tracker-test-{clock.GetUtcNow().ToUnixTimeMilliseconds()}");
+
+    /// <summary>Headline of the reminder now showing in the app.</summary>
+    public string ActiveMessage => _state.LastMessage ?? ReminderMessages.Plain;
 
     /// <summary>
     /// A unique notification tag per reminder, so each one pops up instead of silently replacing the last.
@@ -285,6 +290,18 @@ public sealed class ReminderService(
 
     private async Task FireAsync(DateTimeOffset now, DateTimeOffset due)
     {
+        // Unanswered reminders in a row (today, with no drink in between) make the wording more dramatic.
+        var previous = _state.LastRemindedAt;
+        var answered = previous is null
+                       || DateOnly.FromDateTime(previous.Value.DateTime) != DateOnly.FromDateTime(now.DateTime)
+                       || LastDrink() >= previous;
+        _state.IgnoredInARow = answered ? 0 : _state.IgnoredInARow + 1;
+
+        var prefs = preferences.Current;
+        var progress = tracking.TodayProgress;
+        var almostThere = progress.IntakeMl > 0 && progress.RemainingMl <= progress.BottleCapacityMl;
+        _state.LastMessage = ReminderMessages.Pick(prefs.DisplayName, _state.IgnoredInARow, almostThere, _state.LastMessage);
+
         _state.LastRemindedAt = now;
         _state.SnoozedAt = _state.SnoozedUntil = null;
         _state.ActiveSince = now;
@@ -292,7 +309,7 @@ public sealed class ReminderService(
 
         if (NotificationsAllowed)
         {
-            await js.InvokeAsync<bool>("tracker.notify.show", "Time for some water", ProgressMessage(), ReminderTag(due));
+            await js.InvokeAsync<bool>("tracker.notify.show", _state.LastMessage, ProgressMessage(), ReminderTag(due));
         }
 
         RaiseChanged();

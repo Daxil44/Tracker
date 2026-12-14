@@ -204,7 +204,6 @@
 
     private Task OnStopAtGoalChanged(ChangeEventArgs e) =>
         Preferences.UpdateAsync(p => p with { ReminderStopAtGoal = e.Value is true });
-
     private async Task SendTestAsync()
     {
         _testOk = await Reminders.SendTestAsync();
