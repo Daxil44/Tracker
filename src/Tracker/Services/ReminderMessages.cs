@@ -28,6 +28,21 @@ public static class ReminderMessages
         "{name}, even your coffee thinks you should drink some water.",
         "One sip, {name}. That's all I'm asking. For now.",
         "Hello? {name}? It's me, your hydration. Remember me?",
+        "{name}, I saw you ignore that last reminder. The bottle saw it too.",
+        "Your bottle just sighed loudly, {name}. Do something.",
+        "{name}, hydration called. You sent it to voicemail.",
+        "Not to be dramatic, {name}, but your water is getting lonely.",
+        "{name}, you've opened 12 tabs today and zero water bottles.",
+        "Quick reminder, {name}: water doesn't drink itself. I checked.",
+        "{name}, even your laptop fan is working harder than your kidneys right now.",
+        "Your bottle is still full, {name}. Suspicious.",
+        "{name}, one sip now or a strongly worded notification later. Your choice.",
+        "Achievement unlocked, {name}: Ignored a Reminder. Next one: Drink Water.",
+        "{name}, your water is right there. Like, RIGHT there.",
+        "Bold strategy, {name}. Let's see if your headache likes it.",
+        "{name}, I'll keep this short: sip.",
+        "Your future self just texted, {name}. It says 'drink water, idiot.'",
+        "{name}, the bottle cap is not going to unscrew itself.",
     ];
 
     /// <summary>Two or more ignored: dramatic.</summary>
@@ -87,6 +102,7 @@ public static class ReminderMessages
 
         var text = template
             .Replace("? {name}?", "?")  // "Hello? {name}? It's"  -> "Hello? It's"
+            .Replace(", {name},", ",")  // "dramatic, {name}, but" -> "dramatic, but"
             .Replace(" {name},", ",")   // "Hey {name}, your…"   -> "Hey, your…"
             .Replace(", {name}", "")    // "Water break, {name}!" -> "Water break!"
             .Replace("{name}, ", "")    // "{name}, quick sip?"   -> "quick sip?"
